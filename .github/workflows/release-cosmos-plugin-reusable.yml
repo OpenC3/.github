@@ -103,10 +103,10 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version $VERSION"
 
-      # Semver (1.2.0-beta.1), or the PEP 440 prerelease spelling uv writes for
-      # a python plugin (1.2.0b1). PEP 440 is only a different spelling of the
-      # same prerelease, and RubyGems treats both as prereleases. Numbers take
-      # no leading zeros, as in semver.
+      # X.Y.Z, optionally followed by a PEP 440 prerelease (1.2.0a1, 1.2.0b1,
+      # 1.2.0rc1), with no leading zeros. That's the only spelling `rake version`
+      # gives a plugin. Semver prereleases (1.2.0-beta.1) and +build metadata are
+      # still accepted only for plugins generated before PLUGIN_VERSION.
       - name: Validate version format
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -116,7 +116,8 @@ jobs:
           BUILD_ID='[0-9a-zA-Z-]+'
           FORMAT="^$NUM\\.$NUM\\.$NUM((a|b|rc)$NUM|-$PRE_ID(\\.$PRE_ID)*)?(\\+$BUILD_ID(\\.$BUILD_ID)*)?\$"
           if ! echo "$VERSION" | grep -E "$FORMAT"; then
-            echo "Error: Version must be semver (e.g., 1.2.0, 1.2.0-beta.1) or PEP 440 (e.g., 1.2.0b1), with no leading zeros"
+            echo "Error: Version must be X.Y.Z, optionally followed by a PEP 440 prerelease (e.g., 1.2.0, 1.2.0b1, 1.2.0rc1), with no leading zeros"
+            echo "Plugins generated before PLUGIN_VERSION may also use a semver prerelease (e.g., 1.2.0-beta.1)"
             exit 1
           fi
 
