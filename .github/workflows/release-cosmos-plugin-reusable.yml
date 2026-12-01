@@ -98,14 +98,20 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version $VERSION"
 
-      # Semver (1.2.0-beta.1), or the PEP 440 form uv writes for a python
-      # plugin (1.2.0b1). RubyGems treats both as prereleases.
+      # Semver (1.2.0-beta.1), or the PEP 440 prerelease spelling uv writes for
+      # a python plugin (1.2.0b1). PEP 440 is only a different spelling of the
+      # same prerelease, and RubyGems treats both as prereleases. Numbers take
+      # no leading zeros, as in semver.
       - name: Validate version format
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if ! echo "$VERSION" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+|-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$'; then
-            echo "Error: Version must be semver (e.g., 1.2.0, 1.2.0-beta.1) or PEP 440 (e.g., 1.2.0b1)"
+          NUM='(0|[1-9][0-9]*)'
+          PRE_ID='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+          BUILD_ID='[0-9a-zA-Z-]+'
+          FORMAT="^$NUM\\.$NUM\\.$NUM((a|b|rc)$NUM|-$PRE_ID(\\.$PRE_ID)*)?(\\+$BUILD_ID(\\.$BUILD_ID)*)?\$"
+          if ! echo "$VERSION" | grep -E "$FORMAT"; then
+            echo "Error: Version must be semver (e.g., 1.2.0, 1.2.0-beta.1) or PEP 440 (e.g., 1.2.0b1), with no leading zeros"
             exit 1
           fi
 
