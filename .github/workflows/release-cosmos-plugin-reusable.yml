@@ -81,8 +81,13 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           PLUGIN_VERSION=""
-          if [ -f Rakefile ]; then
-            PLUGIN_VERSION=$(sed -n "s/^PLUGIN_VERSION *= *['\"]\([^'\"]*\)['\"].*/\1/p" Rakefile | head -n 1)
+          if [ -f Rakefile ] && grep -Eq '^[[:space:]]*PLUGIN_VERSION[[:space:]]*=' Rakefile; then
+            PLUGIN_VERSION=$(sed -nE "s/^[[:space:]]*PLUGIN_VERSION[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" Rakefile | head -n 1)
+            # A declaration this can't read would otherwise skip the mismatch check below
+            if [ -z "$PLUGIN_VERSION" ]; then
+              echo "Error: The Rakefile sets PLUGIN_VERSION, but not to a quoted version like PLUGIN_VERSION = '1.2.0'"
+              exit 1
+            fi
           fi
           if [ -z "$INPUT_VERSION" ] && [ -z "$PLUGIN_VERSION" ]; then
             echo "Error: No version given, and the Rakefile has no PLUGIN_VERSION to release"
