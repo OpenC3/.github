@@ -881,11 +881,27 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("An actual lint failure", report)
         self.assertNotIn("workflow failure", report)
 
+    def test_failed_job_log_without_an_error_line_keeps_the_end_before_the_post_steps(self):
+        self.fixtures["repos/owner/repo/actions/runs/123/jobs"] = {
+            "jobs": [{"id": 10, "name": "unit", "conclusion": "failure", "html_url": "https://example.invalid/job/10"}]
+        }
+        cleanup = "\n".join(f"cleanup noise {i}" for i in range(20000))
+        self.fixtures["repos/owner/repo/actions/jobs/10/logs"] = (
+            "Step output\nLast line of the step\nPost job cleanup.\n" + cleanup
+        )
+        result = self.run_shell(f'bash "{GATE}"')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = (self.directory / "out/ci_failures.md").read_text()
+        self.assertIn("```\nStep output\nLast line of the step\n```", report)
+        self.assertNotIn("cleanup noise", report)
+
     def test_failed_job_log_keeps_the_failed_step_not_the_post_steps(self):
         self.fixtures["repos/owner/repo/actions/runs/123/jobs"] = {
             "jobs": [{"id": 10, "name": "unit", "conclusion": "failure", "html_url": "https://example.invalid/job/10"}]
         }
-        cleanup = "\n".join(f"2026-01-01T00:00:01.0000000Z cleanup noise {i}" for i in range(300))
+        # Far more than a pipe buffer holds, as a real job's post steps are, so the log filter
+        # must keep reading past "Post job cleanup." rather than close the pipe on sed
+        cleanup = "\n".join(f"2026-01-01T00:00:01.0000000Z cleanup noise {i}" for i in range(20000))
         self.fixtures["repos/owner/repo/actions/jobs/10/logs"] = (
             "\ufeff2026-01-01T00:00:00.0000000Z \x1b[31mFailures:\x1b[0m\n"
             "2026-01-01T00:00:00.0000000Z   1) expected 1, got 2\n"
