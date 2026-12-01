@@ -127,10 +127,13 @@ trap 'rm -f "$log_file" "$log_error"' EXIT
 failed_step_log() {
   sed -E 's/^\xef\xbb\xbf//; s/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //; s/\x1b\[[0-9;]*m//g' \
     | awk -v n="$LOG_LINES" '
-      /^Post job cleanup\.$/ { exit }
-      { line[NR] = $0; if (/^##\[error\]/) last = NR }
+      # Skip the rest rather than exit: awk exiting closes the pipe on sed, which pipefail then
+      # reports as a SIGPIPE failure (141) of the whole gate
+      /^Post job cleanup\.$/ { post = 1 }
+      post { next }
+      { line[++kept] = $0; if (/^##\[error\]/) last = kept }
       END {
-        stop = last ? last : NR
+        stop = last ? last : kept
         for (i = (stop > n ? stop - n + 1 : 1); i <= stop; i++) print substr(line[i], 1, 1000)
       }'
 }
